@@ -1,0 +1,119 @@
+<?PHP
+require_once("../class.irregular.locRoot");
+
+class KanjiStats extends KanjiCards
+{
+	public $strTableName = "kanjistats";
+	public $arrAllKanji = array();
+	
+	public $arrEasyKanji = array();
+	public $arrHardKanji = array();
+	public $arrPassKanji = array();
+	
+
+	public function sortKanji($kanjiRowData, $statisticsRowData)
+	{
+		// Cycle through all the kanji returned by processLessons
+		for ($i = 0; $i < count($kanjiRowData) ; $i++)
+		{
+			/*	Incase there's nothing recorded in the kanjistats 
+				table, just put all kanji inside the this->arrPassKanji.
+				
+				Probable Scenario: First time using program		
+			*/
+			if (count($statisticsRowData) == 0)
+			{
+				$this->arrPassKanji[] = $kanjiRowData[$i]; 
+			}
+			else
+			{
+				/*	Sort all kanji based on how they're rank on the
+					user's difficulty with each one
+				*/
+				//	Count how many stats the array has
+				for ($j = 0; $j < count($statisticsRowData) ; $j++)	
+				{
+					$blnColumnIdExists = false;
+					// Check to see if the stat's id field match the kanji's id, then sort them
+					if ($statisticsRowData[$j]['id'] == $kanjiRowData[$i]['id'])
+					{
+						// add these two new array values into KanjiRowData
+						$kanjiRowData[$i]['column_id'] = $statisticsRowData[$j]['column_id'];
+						$kanjiRowData[$i]['hint'] = $statisticsRowData[$j]['hint'];	
+						$blnColumnIdExists = true; // because column_id and hint was successfully set with a value
+						
+						if ($statisticsRowData[$j]['easy'] >= $statisticsRowData[$j]['failed'] &&
+						$statisticsRowData[$j]['easy'] >= $statisticsRowData[$j]['passed'])
+						{
+							$this->arrEasyKanji[] = $kanjiRowData[$i]; 
+							break;
+						}
+						else if ($statisticsRowData[$j]['failed'] >= $statisticsRowData[$j]['passed'] &&
+						$statisticsRowData[$j]['failed'] >= $statisticsRowData[$j]['easy'])
+						{
+							$this->arrHardKanji[] = $kanjiRowData[$i]; 
+							break;
+						}
+						else
+						{
+							$this->arrPassKanji[] = $kanjiRowData[$i]; 
+							break;
+						}
+						
+					}
+					// No stat id was ever found meaning it's the first time the user sees this. Assume passed
+					elseif ($statisticsRowData[$j]['id'] != $kanjiRowData[$i]['id'] && $j == count($statisticsRowData)-1)
+					{
+						$this->arrPassKanji[] = $kanjiRowData[$i]; 
+					
+					}
+					if (!$blnColumnIdExists) // If after looping through the statisticsData and not finding anything, then assign blank values instead. It means this is the first time the user is view this kanji
+					{
+						// The trigger for columnId was set to true, meaning nothing was found. Add Blank values instead
+						// The column_id for kanjistat is set to autoincrement, so a value will be create by the dataabse instead
+						$kanjiRowData[$i]['column_id'] = '';
+						$kanjiRowData[$i]['hint'] = '';
+					}
+				}
+			}			
+		}
+		$array = array('omit' => $this->newkanjiRowData(), 'kanji' => $this->arrAllKanji);
+
+		return $array ;
+	}
+	
+	public function newkanjiRowData()
+	{	
+		$intRandom = mt_rand (0, 1000);
+		$blnOmit = false;
+		// We're using variable variables here
+		if ($intRandom <= 400 && $intRandom >= 0)
+		{
+			$arrVariables = array('arrHardKanji', 'arrPassKanji', 'arrEasyKanji');
+			$blnOmit = false;
+		}
+		else
+		{
+			$arrVariables = array('arrHardKanji', 'arrPassKanji');
+			$blnOmit = true;
+		}
+		
+
+		for ($i = 0 ; $i < count($arrVariables); $i++)
+		{
+			shuffle ($this->$arrVariables[$i]);
+			foreach($this->$arrVariables[$i] as $output)
+			{
+				$this->arrAllKanji[] = $output;
+			}
+		}
+		return $blnOmit;
+	}
+
+	
+	
+
+}
+$kanjiStats = new KanjiStats();
+
+?>

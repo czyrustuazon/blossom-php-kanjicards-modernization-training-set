@@ -1,0 +1,38 @@
+<?PHP
+
+//realpath('class.irregular.locRoot');
+//dirname(__FILE__);
+
+// Define the core paths
+// Define them as absolute paths to make sure that require_onces works as expected
+ 
+// DIRECTORY_SEPERATOR is a PHP pre-defined constant
+// (\ for windows, / for UNIX)
+defined('DS') ? null : define ('DS', DIRECTORY_SEPARATOR);
+defined('SITE_ROOT') ? null : define ('SITE_ROOT', dirname(__FILE__));
+ 
+defined('LIB_PATH') ? null : define ('LIB_PATH', SITE_ROOT . DS .'lib');
+defined('INCLUDE_PATH') ? null : define ('INCLUDE_PATH', SITE_ROOT . DS .'includes');
+
+defined('FRAMEWORK_PATH') ? null : define ('FRAMEWORK_PATH', LIB_PATH . DS .'framework');
+defined('PARENT_PATH') ? null : define ('PARENT_PATH', LIB_PATH . DS .'parent');
+defined('CUSTOM_PATH') ? null : define ('CUSTOM_PATH', LIB_PATH . DS .'custom');
+ 
+// Load stuff inside the config
+require_once(INCLUDE_PATH . DS . 'FUNCTIONS');
+require_once(INCLUDE_PATH . DS . 'CONSTANTS');
+ 
+// Load Core Library 
+require_once(FRAMEWORK_PATH . DS . 'class.core.DatabaseHandler');
+require_once(FRAMEWORK_PATH . DS . 'class.core.ImageGenerator');
+require_once(FRAMEWORK_PATH . DS . 'class.core.ImageCleaner');
+ 
+// Load Parent objects
+require_once(PARENT_PATH . DS . 'class.parent.DatabaseOperator');
+require_once(PARENT_PATH . DS . 'class.parent.ImageFetcher');
+
+// Load Custom Stuff
+require_once(CUSTOM_PATH . DS . 'class.KanjiCards');
+require_once(CUSTOM_PATH . DS . 'class.sub.KanjiStats');
+
+?>

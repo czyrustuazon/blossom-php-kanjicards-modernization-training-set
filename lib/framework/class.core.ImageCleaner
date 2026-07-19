@@ -1,0 +1,91 @@
+<?PHP
+require_once("../class.irregular.locRoot");
+
+class ImageCleaner
+{
+	private $picSize = '';			#Store original X/Y dimensions of picture
+	
+	private $defaultSize = 300;
+	private $new_width = '';
+	private $new_height = '';
+	
+	private $mime_type = '';
+	
+	private $file_extension = '';
+	private $imageFile = '';
+	
+	private $image_quality = 80;
+	
+	private $newFileName = '';
+	
+	private $saveLocation = '';
+	
+
+	
+	function makeImage($file, $generatedFileName)
+	{
+		if (getimagesize($file))
+		{
+			$this->saveLocation = SITE_ROOT.DS."wordImages".DS;
+			
+			$this->imageFile = $file;										# Set Image to process
+			$this->picsize = getimagesize($this->imageFile);				# Get dimensions
+			$this->mime_type = $this->picsize['mime']; 						# Get mime type
+			$this->adjustSize($this->picsize[0], $this->picsize[1]);		# Calculate Size adjustment
+			$this->newFileName = $this->saveLocation. $generatedFileName;	# assign filename with full path
+			$this->picType($this->mime_type);								# Clean Image based on type
+			
+		}
+		else
+		{
+			//die("Image Not Found!");
+		}
+	}
+	
+	function adjustSize($source_x, $source_y)
+	{
+		// First adjust it Height-Wise
+		$this->new_width = $this->defaultSize;
+		$this->new_height = floor( $source_y * ( $this->new_width / $source_x ) );
+		// If the height is bigger than the default size, then adjust the width instead
+		if ($this->new_height > $this->defaultSize)
+		{
+			$this->new_width = floor( $source_x * ( $this->defaultSize / $source_y ) );
+			$this->new_height = $this->defaultSize;
+		}
+	}
+	
+	function picType($mimeType)
+	{
+		if ($mimeType == 'image/jpeg' || $mimeType == 'image/pjpeg')
+		{
+			$this->createJPEG($this->imageFile, $this->new_width, $this->new_height);
+		}
+		else
+		{
+			//die ("Type {$mimeType} not supported");
+		}
+	}
+	
+	function createJPEG($file)
+	{
+		// Create sanitized canvas
+		$sanitized_picture = imagecreatetruecolor($this->new_width, $this->new_height); 
+		// Get source pic from temp folder
+		$source_id = imagecreatefromjpeg($file);
+		// Process the image
+		$target_pic = imagecopyresampled(	$sanitized_picture,
+											$source_id, 
+											0,0,0,0, 
+											$this->new_width, $this->new_height, 
+											$this->picsize[0], $this->picsize[1]
+										);			
+		// Store inside permenant folder
+		imagejpeg ($sanitized_picture, $this->newFileName, $this->image_quality); 
+	}
+	
+	
+}
+
+$imageCleaner = new ImageCleaner();
+?>

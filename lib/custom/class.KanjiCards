@@ -1,0 +1,89 @@
+<?PHP
+require_once("../class.irregular.locRoot");
+
+class KanjiCards extends DatabaseOperator
+{
+	public $fileLessonList = "../lessons.txt";
+	public $arrAssignNewKeys = array();
+	public $strTableName = "kanjitable";
+	public $arrRange = "";
+	
+	public function lessonRange()
+	{
+		$fh = fopen($this->fileLessonList, 'rb');
+		$theData = fread($fh, filesize($this->fileLessonList));
+		fclose($fh);
+		
+		$lessons = explode(",", $theData);
+		return $lessons;
+	}
+			
+	public function processLessons ($array)
+	{
+		global $database;
+		/* 	FIRST: Resets the array that's being passed through
+			because array keys like [34], [56], [12] are being passed in
+			
+			I needed to reset those value back to [0], [1], [2].....and so on
+			so that I can use a for loop createKanjiSql
+		*/
+		
+		foreach ($array as $output)
+		{
+			//sanitization occurs: the user CAN manipulate the values from the checkboxs via Tamper Data
+			$this->arrAssignNewKeys[] = $database->santizeInput($output); 
+		}
+		
+		/*	This creates an SQL string based on the output above.
+				
+			Also this acts as a BRIDGE to allow me to carry over
+			$this->arrAssignNewKeys
+		*/
+		$this->createKanjiSql();	
+		return parent::getSelectedRows();
+	}
+		
+	public function createKanjiSql()
+	{	
+		$blnTableNameKanji = true;
+		if (strpos($this->strTableName, 'table') < 0)
+		{
+			$blnTableNameKanji = false;
+		}
+		for($i = 0; $i < count($this->arrAssignNewKeys); $i++) 
+		{
+			$this->arrRange = explode("-", $this->arrAssignNewKeys[$i]);
+			if ($i == (count($this->arrAssignNewKeys) - 1))
+			{
+				$this->strSqlQuery .= "	SELECT *
+							FROM ".$this->strTableName .
+							" WHERE ";
+				if (!$blnTableNameKanji){$this->strSqlQuery .= "user_id = '0' AND ";}
+				$this->strSqlQuery .= " id >= '". $this->arrRange[0] ."' AND id <= '". $this->arrRange[1]."'";
+			}			
+			else
+			{
+				$this->strSqlQuery .= "	SELECT *
+							FROM ".$this->strTableName .
+							" WHERE ";
+				if (!$blnTableNameKanji){$this->strSqlQuery .= "user_id = '0' AND ";}
+				$this->strSqlQuery .= "id >= '". $this->arrRange[0] ."' AND id <= '". $this->arrRange[1]. "' UNION ";
+			}
+		}
+		if (!$blnTableNameKanji)
+		{
+			$this->strSqlQuery .= " ORDER BY id ASC";
+		}
+
+		parent::selectFromDb(); // This doesn't return anything [!!!BUT!!!] it leads down to parent::getSelectedRows(), which returns something very importing, which completes the coding cycle
+		$this->strSqlQuery  = "";	// Clear String so when called again, it doesn't pile up on itself
+		$this->arrAssignNewKeys = "";	// Clear RemadeKey so that foreach doesn't do any uneccessary looping
+		
+
+	}
+
+}
+$kanjiCards = new KanjiCards();
+
+
+?>

@@ -1,0 +1,225 @@
+<?PHP
+require_once("../class.irregular.locRoot");
+
+class DatabaseOperator
+{
+	public $strSqlQuery = "";
+	public $arrColList = array();
+	public $strTableName = "";
+	public $arrDatabaseValue = array();
+
+	public function selectFromDb()
+	{
+		global $database; 
+		$sqlQuery = $database->query($this->strSqlQuery);
+		$this->selectAllRows($sqlQuery);
+	}
+	
+	public function selectAllRows($execution) // This selects all the data stored on the database
+	{
+		global $database;
+		
+		$this->arrColList = $this->getTableCol(); 	// Gets and store the column headings from the selected table
+													// table names are set by their respective classes
+													
+		$i= '0'; // Acts as a seperator to group whatever results is returned by $execution
+		// this gets the value store in the database...
+		while ($rows = $database->fetchAssocArray($execution))
+		{
+			/* 	This sorts the values fetched from the while loop.
+				It'll return an Associative Array ('Key' => 'Value')
+				
+				Output is never really used but in this context, it
+				contain the column type. (ie. kanji => var(30))
+			*/
+			foreach ($this->arrColList as $key => $output) // contain column names from table...
+			{
+				$this->arrDatabaseValue[$i][$key] = $rows[$key];  // to be stored in arrDatabase as an associative array divided into groups
+			}										// ie. Array['GroupNumber']['ColumnName']
+			$i++;	// increase by one to add a new group
+		}
+		$this->getSelectedRows();	
+	}
+	
+	public function getSelectedRows()
+	{
+		$array = array();
+		$array['colList'] = $this->arrColList;
+		$array['rowData'] = $this->arrDatabaseValue;
+		return $array;
+	}
+	
+	public function getTableCol ()	// Get the column name of a particualr table
+	{
+		/*	Fetches the column name of a table
+			using the getColNames inherited from the 
+			parent
+			[id]	[user]	[numPeople]
+		*/
+		global $database;
+		
+		$array = array();
+		$execution = $database->getColNames($this->strTableName); //get's table column name
+		while ($rows = $database->fetchAssocArray($execution))
+		{
+			$array[$rows['Field']] = $rows['Type'];	// store then as $var[$key] = $var2[$type]
+		}
+		return $array; // then it is returned
+	}
+	
+	public function cleanInput ($str, $args)
+	{
+		global $database;
+		if ($args == "ACCEPT_DYNAMIC")
+		{
+			return $database->santizeInput($str);
+		}
+		else if ($args == "ACCEPT_NUMBERS_ONLY")
+		{
+			return $database->numbersOnly($str);
+		}
+		else if ($args == "ACCEPT_NUMBERS_LETTERS")
+		{
+			return $database->numbersLettersOnly($str);
+		}
+	}
+	
+	public function modifyDb($arrFields, $arrValues, $increment = false)
+	{
+		global $database;
+		
+		// First Phase (a): Construct the INSERT string
+		$sql = "INSERT INTO {$this->strTableName} (";
+		
+		$i = count($arrFields); // This counts is used to determine when to switch from using
+								// "{$key}, " or "{$key}) "
+								
+		/*	Output is never really used but in this context, it
+			contain the column type. (ie. kanji => var(30))
+		*/				
+		foreach ($arrFields as $KEY => $output)
+		{
+			$i--;
+			if ($i > 0)			// As long as $i contains $i isn't zero, continue to add column names
+			{
+				$sql .= "{$KEY}, ";
+			}
+			else
+			{
+				$sql .= "{$KEY}) ";
+			}
+		}
+		
+		// First Phase (b): Now begin inserting the values 
+		$sql .= "VALUES ";
+		
+		$iteration = '';
+		$array = array();
+		// $arrValues shoule look like: [col_name][num]
+		// so if we were to translate what's happening below, we get:
+		/*	[array_container]	[$location_a]	[$output_a]
+			...					...				[$output_b]
+			...
+		*/
+		// Gets the array store inside $arrValues and stores them as location...
+		foreach ($arrValues as $location)
+		{
+			$i = 0;
+			$sql .= "(";
+			
+			// ..then gets the values stored inside $array.$location and outputs them as $output
+			foreach ($location as $output)
+			{
+				$i++;
+				if ($i < count($location))
+				{
+					$sql .= "{$output}, ";
+				}
+				else
+				{
+					$sql .= "{$output} ";
+				}				
+			}
+			
+			
+			$iteration++; 
+			// if iteration is more than zero, that means something happened.
+			// and if it's less than count, then it means there's more arrays inside ($arrValues) to come
+			if ($iteration > 0 && $iteration < count($arrValues))
+			{
+				$sql .= "), ";
+			}
+			// if the iteration equls the numbers of $arrValues, that means there's nothing left
+			elseif ($iteration == count($arrValues))
+			{
+				$sql .= ") ";
+				$iteration = '';
+			}
+		
+		}
+		
+		// Second Phase: Construct the duplicate string
+		$sql .= " ON DUPLICATE KEY UPDATE ";
+	
+		$dbTableValues = array(); // Start as blank
+	
+		foreach ($arrFields as $KEY => $NAME)	// Start with the table column names first
+		{
+			$i = 0;
+			
+			$fieldName = $KEY;	// the Field name SHOULD be stored in the ARRAY'S KEYS
+			// $dbTableValues won't be assigned yet if this is the first time the loop is running. So this is ignored
+			if (!empty($dbTableValues))	
+			{
+
+				if ($increment && strpos($NAME, 'int') !== false) // boolean parameter set when method was called
+				{	// Increment update if true
+					$sql .= " {$fieldName} = {$fieldName} + CASE {$dbIdColumnName} "; //?
+				}
+				else
+				{	// Normal value update otherwise
+					$sql .= " {$fieldName} = CASE {$dbIdColumnName} "; //?
+				}
+			}
+			foreach ($arrValues as $VALUES)
+			{	
+				if (count($dbTableValues) < count($arrValues)) 	# (1st iteration only, means getting ID values)
+				{	// $arrValues counts how many rows there are
+					// The first column $fieldName in the database is captured and stored.
+					$dbIdColumnName = $fieldName;	# stores ID $fieldName. Make sure the ID field in your database is stored first
+					$dbTableValues[] = $VALUES[$fieldName]; # put all values stored in $values inside $dbTableValues 
+														# Notice $fieldName
+														# The associative array's $fieldName has to match the database
+														# Or else, it's value will not be recorded
+					
+					//$strClosingSQL = "WHERE {$dbIdColumnName} IN (". implode(', ', $dbTableValues) .")";
+				}
+				else // we got the ID values, so go ahead and insert the rest of the data
+				{	
+					
+					$sql .=  " WHEN {$dbTableValues[$i]} THEN ". $VALUES[$KEY] ." ";
+					$i++;
+					
+				}
+			}
+			$iteration++;
+			if ($iteration > 1 && $iteration < count($arrFields))
+			{
+				$sql .= "END, ";
+			}
+			elseif ($iteration == count($arrFields))
+			{
+				$sql .= "END ";
+			}
+
+		}
+		//$sql .= $strClosingSQL ;
+		$database->query($sql);
+		//echo $sql;
+		
+		
+	
+	}
+	
+}
+?>

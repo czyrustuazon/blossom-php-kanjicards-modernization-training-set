@@ -1,0 +1,145 @@
+<?PHP
+require_once("../class.irregular.locRoot");
+
+class DatabaseHandler
+{
+	private $dbName = "";
+	private $connection = "";
+	private $boolMagicQuotes = "";
+	private $boolEscapeString = "";
+	private $strLastQuery = "";
+	
+	function __construct()
+	{
+		$this->make_connection();
+		$this->boolMagicQuotes = get_magic_quotes_gpc();
+		$this->boolEscapeString = function_exists("mysql_real_escape_string");
+	}
+	
+    public function make_connection ()
+    {
+		$this->connection = mysql_connect (DB_SERVER, DB_USER, DB_PASS);
+		mysql_select_db(DB_NAME, $this->connection);
+    }
+	
+	public function query ($sql)
+	{	
+		$result = mysql_query($sql, $this->connection);
+		$this->confirmQuery($result, $sql); 
+		//echo $sql. "<br/>"; //UnComment to see how many times SQL Occurs
+		return $result;
+	}
+	
+	private function confirmQuery($result, $sql) 
+	{
+		if (!$result) 
+		{
+			$output .= $sql . "<br />".mysql_errno() ."<br />";
+			$output .= "Database query failed: " . mysql_error() ;
+			die( $output );
+		}
+	}
+	
+	///////////////////
+
+	
+	public function fetchArray($result_set) 
+	{
+		return mysql_fetch_array($result_set, MYSQL_ASSOC);
+	}
+	
+	public function fetchAssocArray($result_set) 
+	{
+		return mysql_fetch_assoc($result_set);
+	}
+	
+	public function getColNames($table)
+	{
+		$table = $this->santizeInput($table);
+		$result = $this->query("SHOW COLUMNS FROM {$table}");
+		if (!$result) 
+		{
+			echo 'Could not run query: ' . mysql_error();
+			exit;
+		}
+		if (mysql_num_rows($result) > 0) 
+		{
+			return $result;
+		}
+		else
+		{
+			return false;
+		}
+	}
+	
+	public function santizeInput($string)
+	{
+		if($this->boolEscapeString) 
+		{ 	// PHP v4.3.0 or higher
+			// undo any magic quote effects so mysql_real_escape_string can do the work
+			if($this->boolMagicQuotes) 
+			{ 
+				$string = stripslashes($string); 
+			}
+			$string = mysql_real_escape_string($string);
+		} 
+		else 
+		{ 
+			// before PHP v4.3.0
+			// if magic quotes aren't already on then add slashes manually
+			if(!$this->magic_quotes_active) 
+			{ 
+				$string = addslashes($string); 
+			}
+			// if magic quotes are active, then the slashes already exist
+		}
+		return $string;
+	}
+	
+	public function numbersOnly ($string)
+	{
+		$string = preg_replace('/[a-zA-z\`\~\!\@\#\$\%\^\*\(\)\;\,\.\'\/\_\-\"\\\{\}\+\=\[\]\<\>\?\&\:\|\ ]/', '', $string);
+		$string = (int)$string; 
+		return $string;	
+	}
+	
+	public function numbersLettersOnly ($string)
+	{
+		$string = preg_replace('#[\W\_]#', '', $string);
+		return $string;
+	}
+	
+	public function randCharGen($length)
+	{
+		$string = "0 1 2 3 4 5 6 7 8 9 a b c d e f g h i j k l m n o p q r s t u v w x y z A B C D E F G H I J K L M N O P Q R S T U V W X Y Z";
+	
+		$string = explode(" ", $string);
+
+		$string_length = count($string);
+
+		$number_of_characters = $length;
+		$new_string = "";
+		for ($i = 0 ; $i < $number_of_characters ; $i++)
+		{
+			$new_string .= $string[mt_rand(0, $string_length - 1)];
+		}
+		return $new_string;
+	}
+	
+	function chk_rand_duplicate ($generated_string, $dbField, $idLength ,$sql_query)
+	{
+		$execution = $this->query($sql_query);
+		$compare_string = $this->fetchAssocArray($execution);
+	
+		// If a dupkicate ID was found generate a new one again		
+		while ($generated_string == $compare_string[$dbField])
+		{	
+			$generated_string = $this->randCharGen($idLength);					
+		}
+		return $generated_string;
+	}
+
+}
+$database = new databaseHandler();
+
+?>

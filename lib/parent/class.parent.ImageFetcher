@@ -1,0 +1,59 @@
+<?PHP
+require_once("../class.irregular.locRoot");
+
+class ImageFetcher
+{
+	private $defaultExtension = 'jpg';
+	private $resultsSet = '';
+	private $name = '';					// The image's name stored in the site
+	function fetchImage($id, $sub=0) #id of the vocabulary in the db and the substitute num the user choose (0-4)
+	{	
+		global $database;
+		// First check to see if it exists in the database
+		$execution = $database->query ("SELECT * FROM vocabtable where id ={$id}");
+		$this->resultsSet = $database->fetchAssocArray($execution);
+		
+		// Now check if the anything has been previously recored in the picCache Field
+		if (empty($this->resultsSet['picCache']))	#If not empty then see in the user want to substitute the existing picture with a different one
+		{
+			$this->processImage ($id);	# nothing's been recorded, go ahead fetch a new image from the internet
+			return $this->name;
+		}
+		else
+		{
+			return $this->resultsSet['picCache'];
+		}
+	}
+	
+	private function processImage ($id, $sub=0)
+	{
+		global $database;
+		global $ImageGenerator;	
+		global $imageCleaner;
+		
+		$this->name = $database->randCharGen(5);	# generate a random name to store inside the DB
+		
+		// Check if that name already exists in the DB
+		$this->name = $database->chk_rand_duplicate ($this->name, 'picCache', 5 ,
+										"Select * FROM vocabtable where picCache='{$this->name}'");
+		
+		// This is the string that will be used to search google images
+		$strWordToSearch = "vocabulary pictures ". $this->resultsSet['english'];
+		
+		// Name search for that image on the internet (Creates a temp image)
+		$searchImage = $ImageGenerator->picSearch($strWordToSearch, $this->defaultExtension, $sub) ;
+		
+		// Now sanitize and resize that image by recreating it using the GD Lib
+		$imageCleaner->makeImage($searchImage, $this->name . '.' . $this->defaultExtension);
+		
+		// Delete the temp image inside the temp folder
+		unlink($searchImage);
+		
+		// Store the newly created image inside the picCache field
+		$execution = $database->query ("UPDATE vocabtable SET picCache='{$this->name}' WHERE id = ($id)");
+			
+	}
+}
+
+$imageFetcher = new ImageFetcher();
+?>

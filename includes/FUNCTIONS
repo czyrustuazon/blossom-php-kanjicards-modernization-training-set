@@ -1,0 +1,17 @@
+<?PHP
+require_once("../class.irregular.locRoot");
+function redirect_to($location = NULL)
+{
+	if ($location != NULL)
+	{
+		header("Location: {$location}");
+		exit;
+	}
+}
+
+function dbTimeFormat()
+{
+	date_default_timezone_set(DEFAULT_TIMEZONE);
+	return date("Y-m-d H:i:s");
+}
+?>

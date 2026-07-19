@@ -1,0 +1,76 @@
+<?PHP
+require_once("../class.irregular.locRoot");
+
+class ImageGenerator 
+{
+	private $json = '';
+	private $tempImage = '';
+	private $saveLocation = '';
+	
+	private $pos = '';
+	
+	function setSaveLocation ()
+	{
+		$this->saveLocation = SITE_ROOT . DS . 'temp' . DS;
+	}
+	
+	function picSearch ($keyword, $type= 'jpg', $imgPos = 0)
+	{
+		global $database;
+		$this->pos = $imgPos;						# If you're not happy with the pic, you can choose again
+													# You can choose between 0-4
+		$RandomName = $database->randCharGen(5);	# Generate a random temp name for the image
+		
+		$this->setSaveLocation();					# Tell the script where the temp folder is
+		$keyword = urlencode ($keyword);			# encode the search word incase there are strings
+		
+		# The command used to search for an image. Returns JSON
+		$googleSearchCmd = "http://ajax.googleapis.com/ajax/services/search/images?v=1.0&q=".$keyword."&as_filetype=".$type;
+		$this->json = file_get_contents($googleSearchCmd);
+		
+		$this->binaryImage();						# Decodes JSON and gets image
+		
+		# Assigns temp folder and name
+		$tempStorage = $this->saveLocation."{$RandomName}.{$type}"; 	
+		
+		# Creates file
+		$fp = fopen($tempStorage, 'wb'); // the image gets saves inside a temp_folder
+		fwrite($fp, $this->tempImage);
+		fclose($fp);
+		
+		# returns location of temp image
+		return $tempStorage;
+	}
+	
+	
+	function binaryImage ()
+	{
+		# Decode text returned from seach string above
+		$obj = json_decode($this->json);
+		
+		# Gets the results, which includes the image's location on the internet
+		$image = $obj->{'responseData'}->{'results'}; // $i can be 1, 2,3,4, or 5
+		//echo "<img src='".$i[0]->{'url'}."'/>";
+		
+		# Check if the image is still accessable
+		$this->errorCheck($image);
+
+	}
+	
+	function errorCheck($image)
+	{
+		$i = $this->pos;						# There are five results to choose from
+		
+		# Then get the file contents of the image
+		@$this->tempImage = file_get_contents($image[$i]->{'url'});
+		
+		# Increase the pos if you continue getting an error
+		while(strpos($http_response_header[0], 'Error'))
+		{
+			@$this->tempImage = file_get_contents($image[$i++]->{'url'});
+		}
+	}
+}
+
+$ImageGenerator = new ImageGenerator();
+?>

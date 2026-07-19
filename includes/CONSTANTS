@@ -1,0 +1,10 @@
+<?PHP
+define('DB_SERVER', '127.0.0.1');
+define('DB_USER', 'kanjiUser');
+define('DB_PASS', 'E8rQ7FbVp54AhjGE');
+define('DB_NAME', 'kanji_flashcard');
+
+define('DEFAULT_TIMEZONE', 'Canada/Eastern');
+
+define('ID_LENGTH', 5);
+?>
